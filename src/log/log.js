@@ -15,6 +15,7 @@ const ACTIONS = {
 const statusEl = document.getElementById("status");
 const entriesEl = document.getElementById("entries");
 const clearBtn = document.getElementById("clearBtn");
+let shownIds = ""; // ids of the entries on the page
 
 document.getElementById("info").textContent =
     `Changes made in the extension, newest first. Entries older than ${LOG_DAYS} days are deleted automatically.`;
@@ -29,7 +30,12 @@ async function refresh() {
         const entries = await loadLog();
         const isLocked = status.state === "permission";
 
-        entriesEl.replaceChildren(...entries.reverse().map(createEntryElement));
+        // Entries never change once logged, so the same ids mean the page is up to date
+        const ids = entries.map(entry => entry.id).join();
+        if (ids !== shownIds) {
+            entriesEl.replaceChildren(...entries.reverse().map(createEntryElement));
+            shownIds = ids;
+        }
         clearBtn.hidden = entries.length === 0 || isLocked;
         statusEl.textContent = isLocked
             ? `⚠️ Chrome needs your permission to read ${status.folderName}/${LOG_FILE_NAME}. Click the ⚠️ line in the popup to allow it. Only recent entries are shown.`
@@ -37,6 +43,7 @@ async function refresh() {
     } catch (err) {
         console.error(err);
         entriesEl.replaceChildren();
+        shownIds = "";
         statusEl.textContent = `⚠️ Could not read the log: ${err.message}. Clearing the log starts a new one.`;
         clearBtn.hidden = false;
     }

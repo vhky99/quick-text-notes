@@ -3,12 +3,14 @@
 // Each entry first goes to chrome.storage.local (one "log:<id>" key per entry, saved
 // together with the data). flushLog() then appends it to the file without reading the
 // file again. Without a data folder, entries stay in chrome.storage.local.
+// "logCleaned" is the last time expired entries were removed.
 
 import { getFile, writeText, appendText } from "./file.js";
 
 export const LOG_FILE_NAME = "data.log.csv";
 export const LOG_DAYS = 7;
 
+const DAY = 24 * 60 * 60 * 1000;
 const KEY_PREFIX = "log:";
 const COLUMNS = ["time", "action", "group", "before", "after", "id"];
 const HEADER = COLUMNS.join(",") + "\r\n";
@@ -53,27 +55,41 @@ export function flushLog(dir) {
 
 // Return the whole log (oldest first) and remove expired entries
 export function readLog(dir) {
+    return withLock(() => readAndClean(dir));
+}
+
+// Append queued entries and remove expired ones. The whole file has to be read to find
+// expired entries, so that part runs at most once a day
+export function cleanLog(dir) {
     return withLock(async () => {
-        if (!dir) {
-            const queued = await getQueued();
-            await removeQueued(queued.filter(isExpired));
-            return queued.filter(entry => !isExpired(entry));
-        }
+        const { logCleaned = 0 } = await chrome.storage.local.get("logCleaned");
+        if (Math.abs(Date.now() - logCleaned) < DAY) return appendQueued(dir);
 
-        await appendQueued(dir);
-        const file = await getFile(dir, LOG_FILE_NAME);
-        if (!file) return [];
-
-        const saved = parseLog(await file.text());
-        // Drop duplicate ids: the popup may have closed after writing the file but before clearing the queue
-        const byId = new Map(saved.map(entry => [entry.id, entry]));
-        const entries = [...byId.values()].filter(entry => !isExpired(entry)).sort(byTime);
-
-        if (entries.length !== saved.length) {
-            await writeText(dir, LOG_FILE_NAME, BOM + HEADER + entries.map(toRow).join(""));
-        }
-        return entries;
+        await readAndClean(dir);
+        await chrome.storage.local.set({ logCleaned: Date.now() });
     });
+}
+
+async function readAndClean(dir) {
+    if (!dir) {
+        const queued = await getQueued();
+        await removeQueued(queued.filter(isExpired));
+        return queued.filter(entry => !isExpired(entry));
+    }
+
+    await appendQueued(dir);
+    const file = await getFile(dir, LOG_FILE_NAME);
+    if (!file) return [];
+
+    const saved = parseLog(await file.text());
+    // Drop duplicate ids: the popup may have closed after writing the file but before clearing the queue
+    const byId = new Map(saved.map(entry => [entry.id, entry]));
+    const entries = [...byId.values()].filter(entry => !isExpired(entry)).sort(byTime);
+
+    if (entries.length !== saved.length) {
+        await writeText(dir, LOG_FILE_NAME, BOM + HEADER + entries.map(toRow).join(""));
+    }
+    return entries;
 }
 
 export function clearLog(dir) {
@@ -84,8 +100,9 @@ export function clearLog(dir) {
 }
 
 async function appendQueued(dir) {
+    if (!dir) return;
     const queued = await getQueued();
-    if (!dir || queued.length === 0) return;
+    if (queued.length === 0) return;
 
     const rows = queued.map(toRow).join("");
     const file = await getFile(dir, LOG_FILE_NAME);
@@ -105,7 +122,7 @@ function withLock(action) {
 }
 
 function isExpired(entry) {
-    return Date.now() - Date.parse(entry.time) > LOG_DAYS * 24 * 60 * 60 * 1000;
+    return Date.now() - Date.parse(entry.time) > LOG_DAYS * DAY;
 }
 
 function byTime(a, b) {
@@ -115,11 +132,12 @@ function byTime(a, b) {
 // ===== QUEUE =====
 
 async function getQueued() {
-    const items = await chrome.storage.local.get(null);
-    return Object.keys(items)
-        .filter(key => key.startsWith(KEY_PREFIX))
-        .map(key => items[key])
-        .sort(byTime);
+    const storage = chrome.storage.local;
+    // getKeys() avoids loading all notes just to find the log entries (Chrome 130+)
+    const keys = storage.getKeys ? await storage.getKeys() : Object.keys(await storage.get(null));
+    const logKeys = keys.filter(key => key.startsWith(KEY_PREFIX));
+    if (logKeys.length === 0) return [];
+    return Object.values(await storage.get(logKeys)).sort(byTime);
 }
 
 function removeQueued(entries) {
@@ -128,12 +146,23 @@ function removeQueued(entries) {
 
 // ===== CSV (RFC 4180) =====
 
+// Excel runs a cell starting with one of these characters as a formula. Such text is saved
+// with an extra ' in front, which is removed again when reading. Text that already has ' in
+// front of them gets one more, so reading always returns the original text
+const FORMULA = /^'*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
+const ESCAPED_FORMULA = /^'+[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
+
 function toRow(entry) {
     return COLUMNS.map(column => toCell(entry[column])).join(",") + "\r\n";
 }
 
 function toCell(value) {
-    return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+    const text = FORMULA.test(value) ? "'" + value : value;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function fromCell(text) {
+    return ESCAPED_FORMULA.test(text) ? text.slice(1) : text;
 }
 
 function checkHeader(text) {
@@ -148,7 +177,7 @@ function parseLog(text) {
     if (rows.some(row => row.length !== COLUMNS.length)) {
         throw new Error(`${LOG_FILE_NAME} has a damaged row`);
     }
-    return rows.map(row => Object.fromEntries(COLUMNS.map((column, i) => [column, row[i]])));
+    return rows.map(row => Object.fromEntries(COLUMNS.map((column, i) => [column, fromCell(row[i])])));
 }
 
 function parseCsv(text) {

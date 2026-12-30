@@ -8,7 +8,7 @@
 //     fileModified  the file's lastModified at the last sync
 
 import { getFile, writeText } from "./file.js";
-import { flushLog, readLog, clearLog, toStorageItem } from "./change-log.js";
+import { flushLog, readLog, cleanLog, clearLog, toStorageItem } from "./change-log.js";
 
 const FILE_NAME = "data.json";
 const ACCESS = { mode: "readwrite" };
@@ -84,22 +84,38 @@ async function loadBundledGroups() {
 let latestGroups;
 let isDirty = false;
 let writing = null;
+let lastSaveId = 0;
+let copyError = null; // set while the copy in chrome.storage.local is outdated
 
-// Saves a group/note change with the log entry describing it; returns the file status afterwards
+// Saves a group/note change with the log entry describing it; returns the file status
+// afterwards, or state "unsaved" if the change could not be saved anywhere
 export async function saveGroups(groups, logEntry) {
+    const saveId = ++lastSaveId;
     latestGroups = groups;
     isDirty = true;
 
     // Mark as pending before writing: if the popup closes midway, the next open finishes the write
-    await chrome.storage.local.set({
-        noteGroups: groups,
-        pendingFile: folder !== null,
-        ...toStorageItem(logEntry)
-    });
-    if (!canUseFile) return status;
+    try {
+        await chrome.storage.local.set({
+            noteGroups: groups,
+            pendingFile: folder !== null,
+            ...toStorageItem(logEntry)
+        });
+        // Saves can overlap: only the newest one tells whether the copy is up to date
+        if (saveId === lastSaveId) copyError = null;
+    } catch (err) {
+        console.error("Browser storage:", err);
+        if (saveId === lastSaveId) {
+            copyError = err;
+            isDirty = true; // the file is now the only place left, so write it again
+        }
+    }
 
-    writing ??= flush().finally(() => { writing = null; });
-    return writing;
+    if (canUseFile) {
+        writing ??= flush().finally(() => { writing = null; });
+        await writing;
+    }
+    return copyError && status.state !== "ok" ? { state: "unsaved", message: copyError.message } : status;
 }
 
 // Collapsing a group is only UI state, so the file is not written
@@ -133,6 +149,11 @@ function setError(err) {
 // Writes queued entries, removes expired ones and returns the log
 export function loadLog() {
     return readLog(hasAccess ? folder : null);
+}
+
+// Writes queued entries; removes expired ones at most once a day
+export function cleanSavedLog() {
+    return cleanLog(hasAccess ? folder : null);
 }
 
 export function clearSavedLog() {
@@ -205,7 +226,11 @@ async function writeDataFile(groups, isLatest = () => true) {
         }
     }
     fileModified = await writeText(folder, FILE_NAME, text);
-    if (isLatest()) await chrome.storage.local.set({ pendingFile: false, fileModified });
+    if (!isLatest()) return;
+
+    // If the browser copy is outdated, forget the sync state so the next open reads the file
+    if (copyError) await chrome.storage.local.remove(["pendingFile", "fileModified"]);
+    else await chrome.storage.local.set({ pendingFile: false, fileModified });
 }
 
 // ===== INDEXEDDB =====

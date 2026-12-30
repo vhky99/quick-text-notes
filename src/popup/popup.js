@@ -1,4 +1,4 @@
-import { loadGroups, saveGroups, saveOpenState, loadLog } from "../shared/storage.js";
+import { loadGroups, saveGroups, saveOpenState, cleanSavedLog } from "../shared/storage.js";
 import { createLogEntry } from "../shared/change-log.js";
 import { enableGroupSort } from "./group-sort.js";
 
@@ -32,14 +32,16 @@ async function init() {
     document.getElementById("logBtn").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("src/log/log.html") }));
 
     // Once the UI is ready: write queued log entries and remove expired ones
-    loadLog().catch(err => console.error("Change log:", err));
+    cleanSavedLog().catch(err => console.error("Change log:", err));
 }
 
 // ===== STORAGE =====
 
 // Save immediately, without debouncing: the popup can be closed at any time
 async function save(action, groupName, before, after) {
-    showFileStatus(await saveGroups(groups, createLogEntry(action, groupName, before, after)));
+    const status = await saveGroups(groups, createLogEntry(action, groupName, before, after));
+    showFileStatus(status);
+    if (status.state === "unsaved") showToast("⚠️ Could not save");
 }
 
 function showFileStatus({ state, folderName, message }) {
@@ -47,10 +49,11 @@ function showFileStatus({ state, folderName, message }) {
         none: "📁 Choose a folder for data.json",
         ok: `💾 ${folderName}/data.json`,
         permission: "⚠️ Allow access to data.json again",
-        error: "⚠️ Could not use data.json"
+        error: "⚠️ Could not use data.json",
+        unsaved: "⚠️ Not saved. Closing this loses the change"
     }[state];
     fileStatusBtn.title = message ?? "Data folder settings";
-    fileStatusBtn.classList.toggle("warning", state === "permission" || state === "error");
+    fileStatusBtn.classList.toggle("warning", state !== "none" && state !== "ok");
 }
 
 // ===== RENDER =====

@@ -3,6 +3,12 @@ body {
     margin: 20px auto;
 }
 
+/* Skip layout and painting of entries that are off screen */
+.log-entry {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 80px;
+}
+
 .log-header {
     display: flex;
     justify-content: space-between;

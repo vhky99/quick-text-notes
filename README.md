@@ -62,7 +62,8 @@ Click **🕘 Log** in the popup to see what was added, edited, reordered, delete
 
 - The log is saved as `data.log.csv` next to `data.json`, and can be opened in Excel or any text editor. Without a data folder, it is kept in the browser.
 - View the file rather than saving it from Excel, which may change the format so that the extension can no longer read it.
-- Entries older than 7 days are deleted automatically the next time you open the popup or the log.
+- Entries older than 7 days are deleted automatically when you open the log, and once a day when you open the popup.
+- In the file, text starting with `=`, `+`, `-` or `@` has an extra `'` in front, so that Excel does not run it as a formula. The log page shows the original text.
 - **Clear log** deletes all entries immediately. Your notes are not affected.
 - Only changes made in the extension are logged, not edits made directly to `data.json`.
 
@@ -127,6 +128,16 @@ The file must be valid JSON, with a single top-level object:
 | `groups[].notes` | array of strings | Yes | Notes in the group. Use `[]` for an empty group |
 
 See [Initial data](#initial-data-optional) for a complete example and when the file is loaded.
+
+## Packaging
+
+Build the zip for the Chrome Web Store from committed files only:
+
+```text
+git archive --format=zip -o ../notes-manager.zip HEAD manifest.json LICENSE icons src
+```
+
+Do not zip the project folder by hand. It may contain your own `data.json`, `data.log.csv` and backup files, which would then be public.
 
 ## License
 
