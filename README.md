@@ -98,6 +98,7 @@ A copy of your notes is always kept in `chrome.storage.local`. If you have not c
 
 ```text
 manifest.json         Extension configuration (Manifest V3)
+LICENSE               MIT License
 data.json             Initial groups and notes (optional, not in the repository)
 icons/                Extension icon
 src/
@@ -126,3 +127,7 @@ The file must be valid JSON, with a single top-level object:
 | `groups[].notes` | array of strings | Yes | Notes in the group. Use `[]` for an empty group |
 
 See [Initial data](#initial-data-optional) for a complete example and when the file is loaded.
+
+## License
+
+Released under the [MIT License](LICENSE). You may use, change and redistribute the code, as long as every copy keeps the copyright and license notice. Include the `LICENSE` file in any package you distribute.
