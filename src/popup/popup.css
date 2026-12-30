@@ -1,0 +1,236 @@
+body {
+    width: 320px;
+}
+
+/* ===== File status ===== */
+
+#fileStatus {
+    display: block;
+    width: 100%;
+    min-height: 16px; /* reserve space while data is loading */
+    margin-bottom: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #666;
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+#fileStatus:hover {
+    text-decoration: underline;
+}
+
+#fileStatus.warning {
+    color: #b45309;
+}
+
+/* ===== Toast ===== */
+
+#toast {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(60, 60, 60, 0.9);
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    display: none;
+    z-index: 9999;
+    animation: fadein 0.3s, fadeout 0.3s 1.2s;
+}
+
+@keyframes fadein {
+    from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@keyframes fadeout {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+/* ===== Scroll area ===== */
+
+/* The scrollbar sits in the right margin and its space is always reserved,
+   so content does not shift when it appears or disappears */
+#groupContainer {
+    max-height: 435px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    margin-right: -14px;
+    padding-right: 6px;
+}
+
+#groupContainer::-webkit-scrollbar {
+    width: 8px;
+}
+
+#groupContainer::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#groupContainer::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 4px;
+}
+
+#groupContainer::-webkit-scrollbar-thumb:hover {
+    background: #aaa;
+}
+
+/* ===== Group ===== */
+
+.group-header {
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* Handle showing that the group can be dragged to reorder */
+.group-header::before {
+    content: "⠿";
+    margin-right: 6px;
+    color: #aaa;
+    cursor: grab;
+}
+
+.group.dragging {
+    opacity: 0.4;
+    border-style: dashed;
+}
+
+.group-header span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere; /* wrap long names instead of overflowing */
+}
+
+.notes {
+    display: none;
+    height: 0;
+    margin-top: 0;
+    overflow: clip;
+    overflow-clip-margin: 3px; /* leave room for the input's focus ring */
+    interpolate-size: allow-keywords; /* allow animating to height: auto */
+}
+
+.group.open .notes {
+    display: block;
+    height: auto;
+    margin-top: 8px;
+}
+
+/* Starting state when a group is opened */
+@starting-style {
+    .group.open .notes {
+        height: 0;
+        margin-top: 0;
+    }
+}
+
+/* .animated is only added after the first render, so the popup opens instantly */
+@media (prefers-reduced-motion: no-preference) {
+    .animated .notes {
+        transition: height 0.2s ease, margin-top 0.2s ease, display 0.2s allow-discrete;
+    }
+}
+
+/* ===== Note ===== */
+
+.note-item {
+    display: flex;
+    justify-content: space-between;
+    background: #f5f5f5;
+    padding: 6px;
+    border-radius: 4px;
+    margin-bottom: 5px;
+}
+
+.note-item span {
+    display: inline-block;
+    max-width: 180px;      /* visible width */
+    white-space: nowrap;   /* keep on one line */
+    overflow: hidden;      /* hide the overflow */
+    text-overflow: ellipsis; /* show ... */
+}
+
+.note-item span:hover {
+    overflow: visible;
+    white-space: normal;
+    background: #fff;
+    position: relative;
+    z-index: 10;
+    padding: 4px;
+    border-radius: 4px;
+}
+
+/* ===== Inline editing ===== */
+
+.actions {
+    flex-shrink: 0;
+}
+
+.editing .actions {
+    display: none;
+}
+
+.edit-box {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 4px;
+    border: 1px solid #3b82f6;
+    border-radius: 4px;
+    outline: none;
+    font: inherit;
+}
+
+textarea.edit-box {
+    field-sizing: content; /* grow with the content */
+    max-height: 120px;
+    resize: none;
+}
+
+/* ===== Add note field ===== */
+
+.input-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    align-items: center;
+}
+
+.input-row input {
+    flex: 1;
+    width: 85%;
+    padding: 6px;
+    margin-top: 5px;
+    margin-bottom: 6px;
+}
+
+.add-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: #2d7ef7;
+    color: white;
+    font-size: 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.add-btn:hover {
+    background: #1b64d1;
+}

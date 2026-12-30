@@ -1,0 +1,41 @@
+body {
+    max-width: 760px;
+    margin: 20px auto;
+}
+
+.log-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.log-header b {
+    overflow-wrap: anywhere;
+}
+
+.log-header time,
+.log-value span {
+    color: #666;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.log-values {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.log-value pre {
+    margin: 4px 0 0;
+    padding: 6px;
+    max-height: 240px;
+    overflow: auto;
+    background: #f5f5f5;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

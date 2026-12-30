@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Notes Manager - Data folder</title>
+    <link rel="stylesheet" href="../shared/base.css">
+    <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+    <h1>📁 Data folder</h1>
+    <p>Notes are read from and saved to <b>data.json</b> in the folder you choose. The file is created if it does not exist.</p>
+    <p id="status" role="status"></p>
+
+    <button id="reconnectBtn" class="btn" hidden>Allow access again</button>
+    <button id="chooseBtn" class="btn">Choose folder</button>
+
+    <div id="conflict" hidden>
+        <p id="conflictText"></p>
+        <button id="useFileBtn" class="btn">Use the notes in the file</button>
+        <button id="keepNotesBtn" class="btn">Keep my current notes</button>
+        <p>Keeping your current notes overwrites data.json. The old file is saved next to it as data.backup-*.json.</p>
+    </div>
+
+    <script type="module" src="settings.js"></script>
+</body>
+</html>
